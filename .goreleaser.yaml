@@ -3,7 +3,10 @@
 #   git tag v0.1.0 && git push --tags
 #
 # Publishes: GitHub Releases (tar.gz/zip with the levels tree), Homebrew tap,
-# Scoop bucket, .deb/.rpm/.apk, and a ghcr.io image.
+# Scoop bucket, and .deb/.rpm/.apk.
+#
+# No container image on purpose: playing a level runs `go test` against code you
+# are editing, and a distroless image has no Go toolchain.
 #
 # Requires repo secrets (Settings → Secrets → Actions):
 #   HOMEBREW_TAP_TOKEN   PAT with repo scope on <owner>/homebrew-tap
@@ -112,40 +115,6 @@ nfpms:
       - rpm
       - apk
     bindir: /usr/bin
-
-# docker run -it ghcr.io/blagawuga/raftgame
-# The image ships the levels tree; playing `check` still needs a Go toolchain.
-dockers:
-  - id: amd64
-    use: buildx
-    goarch: amd64
-    dockerfile: Dockerfile.goreleaser
-    extra_files:
-      - levels/**
-    image_templates:
-      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-amd64"
-    build_flag_templates:
-      - "--platform=linux/amd64"
-  - id: arm64
-    use: buildx
-    goarch: arm64
-    dockerfile: Dockerfile.goreleaser
-    extra_files:
-      - levels/**
-    image_templates:
-      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-arm64"
-    build_flag_templates:
-      - "--platform=linux/arm64"
-
-docker_manifests:
-  - name_template: "ghcr.io/blagawuga/raftgame:{{ .Version }}"
-    image_templates:
-      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-amd64"
-      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-arm64"
-  - name_template: "ghcr.io/blagawuga/raftgame:latest"
-    image_templates:
-      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-amd64"
-      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-arm64"
 
 release:
   github:

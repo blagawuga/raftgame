@@ -272,13 +272,16 @@ levels/solutions/      reference solutions, used by CI
 
 `.goreleaser.yaml` builds linux/darwin/windows for amd64/arm64 and publishes
 GitHub release archives (which include `levels/`), a Homebrew cask, a Scoop
-manifest, `.deb`/`.rpm`/`.apk`, and a multi-arch `ghcr.io` image. Token-gated
+manifest, and `.deb`/`.rpm`/`.apk`. Token-gated
 uploads are skipped when the corresponding secret is absent.
 
 The `go install` path gives you the binary only; clone the repo (or grab a
-release archive) to play. The `ghcr.io` image ships the levels tree but not a Go
-toolchain, so it is useful for `list` and `--version`; run `check` on a machine
-with Go installed.
+release archive) to play.
+
+There is deliberately no container image. Playing a level means running `go test`
+against code you are editing, and a distroless image has no Go toolchain, so it
+could list levels and nothing else. A container that cannot play the game is not
+a distribution channel.
 
 ---
 
