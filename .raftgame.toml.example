@@ -1,0 +1,13 @@
+# Copy to .raftgame.toml (gitignored) to enable `raftgame review`.
+# Everything here is optional: with no api_key, raftgame makes zero network
+# calls and the review command tells you exactly that.
+#
+# Any OpenAI-compatible chat-completions endpoint works.
+# The default is OpenAI's; override it to use a local or hosted alternative.
+
+api_key = ""
+# api_url = "https://api.openai.com/v1/chat/completions"
+# model   = "gpt-4o-mini"
+
+# Environment variables win over this file:
+#   RAFTGAME_API_KEY, RAFTGAME_API_URL, RAFTGAME_MODEL

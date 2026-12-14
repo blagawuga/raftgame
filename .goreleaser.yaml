@@ -1,0 +1,164 @@
+# goreleaser — one tag, many distribution surfaces.
+#
+#   git tag v0.1.0 && git push --tags
+#
+# Publishes: GitHub Releases (tar.gz/zip with the levels tree), Homebrew tap,
+# Scoop bucket, .deb/.rpm/.apk, and a ghcr.io image.
+#
+# Requires repo secrets (Settings → Secrets → Actions):
+#   HOMEBREW_TAP_TOKEN   PAT with repo scope on <owner>/homebrew-tap
+#   SCOOP_BUCKET_TOKEN   PAT with repo scope on <owner>/scoop-bucket
+# Everything else uses the default GITHUB_TOKEN.
+#
+# Validate locally:  goreleaser check && goreleaser build --snapshot --clean
+version: 2
+
+project_name: raftgame
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: raftgame
+    main: ./cmd/raftgame
+    binary: raftgame
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - README.md
+      - LICENSE
+      - levels/**
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "merge conflict"
+      - Merge pull request
+      - Merge remote-tracking branch
+      - Merge branch
+
+# `brew install blagawuga/tap/raftgame`
+homebrew_casks:
+  - name: raftgame
+    skip_upload: "{{ if not .Env.HOMEBREW_TAP_TOKEN }}true{{ end }}"
+    repository:
+      owner: blagawuga
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    homepage: https://github.com/blagawuga/raftgame
+    description: Learn distributed systems by writing Go you can test
+    directory: Casks
+    commit_author:
+      name: wuga
+      email: hello@wugatools.local
+
+# `scoop install raftgame` from the wuga bucket
+scoops:
+  - name: raftgame
+    skip_upload: "{{ if not .Env.SCOOP_BUCKET_TOKEN }}true{{ end }}"
+    repository:
+      owner: blagawuga
+      name: scoop-bucket
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}"
+    homepage: https://github.com/blagawuga/raftgame
+    description: Learn distributed systems by writing Go you can test
+    license: MIT
+    commit_author:
+      name: wuga
+      email: hello@wugatools.local
+
+# .deb / .rpm / .apk attached to the release
+nfpms:
+  - id: packages
+    package_name: raftgame
+    vendor: wuga
+    homepage: https://github.com/blagawuga/raftgame
+    maintainer: wuga <hello@wugatools.local>
+    description: Learn distributed systems by writing Go you can test
+    license: MIT
+    formats:
+      - deb
+      - rpm
+      - apk
+    bindir: /usr/bin
+
+# docker run -it ghcr.io/blagawuga/raftgame
+# The image ships the levels tree; playing `check` still needs a Go toolchain.
+dockers:
+  - id: amd64
+    use: buildx
+    goarch: amd64
+    dockerfile: Dockerfile.goreleaser
+    extra_files:
+      - levels/**
+    image_templates:
+      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-amd64"
+    build_flag_templates:
+      - "--platform=linux/amd64"
+  - id: arm64
+    use: buildx
+    goarch: arm64
+    dockerfile: Dockerfile.goreleaser
+    extra_files:
+      - levels/**
+    image_templates:
+      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-arm64"
+    build_flag_templates:
+      - "--platform=linux/arm64"
+
+docker_manifests:
+  - name_template: "ghcr.io/blagawuga/raftgame:{{ .Version }}"
+    image_templates:
+      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-amd64"
+      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/blagawuga/raftgame:latest"
+    image_templates:
+      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-amd64"
+      - "ghcr.io/blagawuga/raftgame:{{ .Version }}-arm64"
+
+release:
+  github:
+    owner: blagawuga
+    name: raftgame
+  draft: false
+  prerelease: auto
+  footer: |
+    **install**
+    ```
+    go install github.com/blagawuga/raftgame/cmd/raftgame@latest
+    brew install blagawuga/tap/raftgame
+    ```
+    The release archives include the `levels/` tree. Run `raftgame` from the
+    extracted directory (or clone the repo): the game runs `go test` against
+    those files.

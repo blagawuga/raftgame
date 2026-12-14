@@ -1,0 +1,17 @@
+# Build output
+/bin/
+/dist/
+
+# Go test artefacts
+*.test
+*.out
+coverage.txt
+
+# Local game state and BYOK secrets — never commit either
+.raftgame-state.json
+.raftgame.toml
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

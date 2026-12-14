@@ -1,0 +1,13 @@
+# Publishes a Dockerfile for goreleaser's `dockers:` block.
+# The binary and the levels tree are injected by goreleaser — do not build here.
+FROM gcr.io/distroless/static-debian12:nonroot
+
+LABEL org.opencontainers.image.source="https://github.com/blagawuga/raftgame"
+LABEL org.opencontainers.image.description="Learn distributed systems by writing Go you can test."
+
+COPY raftgame /usr/local/bin/raftgame
+COPY levels /usr/local/share/raftgame/levels
+ENV RAFTGAME_HOME=/usr/local/share/raftgame/levels
+
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/raftgame"]
