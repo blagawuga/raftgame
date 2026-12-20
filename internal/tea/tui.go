@@ -94,6 +94,9 @@ type tickMsg time.Time
 
 type checkLineMsg struct{ line string }
 
+// editorDoneMsg comes back when the editor we launched from level screen exits.
+type editorDoneMsg struct{ err error }
+
 type checkDoneMsg struct {
 	passed bool
 	err    string
@@ -192,6 +195,14 @@ func (m *Model) Update(msg bt.Msg) (bt.Model, bt.Cmd) {
 
 	case checkDoneMsg:
 		return m, m.finishCheck(msg)
+
+	case editorDoneMsg:
+		if msg.err != nil {
+			m.flash("editor exited with an error: " + msg.err.Error())
+		} else {
+			m.flash("back in the game, press c to run the acceptance test")
+		}
+		return m, m.ensureTick()
 
 	case bt.KeyMsg:
 		model, cmd := m.handleKey(msg)
@@ -339,6 +350,16 @@ func (m *Model) levelKey(k string) (*Model, bt.Cmd) {
 	l := m.levels[m.current]
 
 	switch k {
+	case "e":
+		if m.running {
+			m.flash("a check is running, wait for it")
+			return m, nil
+		}
+		path := filepath.Join(m.levelsRoot, l.Slug, "exercise.go")
+		return m, bt.ExecProcess(level.EditorCommand(path), func(err error) bt.Msg {
+			return editorDoneMsg{err: err}
+		})
+
 	case "c":
 		if m.running {
 			m.flash("a check is already running")
@@ -385,7 +406,7 @@ func (m *Model) levelKey(k string) (*Model, bt.Cmd) {
 		m.flash("back at the map")
 
 	default:
-		m.flash("c check · h hint · esc map · q quit")
+		m.flash("c check · e edit · h hint · esc map · q quit")
 	}
 	return m, nil
 }
@@ -595,7 +616,7 @@ func (m *Model) viewLevel() string {
 	b.WriteString(m.labelled("DONE WHEN", colGreen, l.DoneWhen))
 	b.WriteString(m.labelled("STARTER RULE", colMagenta, l.Rule))
 
-	b.WriteString(styleDim.Render("  edit: "+filepath.Join("levels", l.Slug, "exercise.go")) + "\n")
+	b.WriteString(styleDim.Render("  edit: " + filepath.Join("levels", l.Slug, "exercise.go") + "   [e] open in your editor") + "\n")
 	b.WriteString(styleDim.Render("  the acceptance test is exercise_test.go, do not edit it") + "\n\n")
 
 	if m.hintShown {
@@ -623,7 +644,7 @@ func (m *Model) viewLevel() string {
 	}
 
 	b.WriteString("\n\n")
-	b.WriteString(styleDim.Render("c check   h hint   enter next   esc map   q quit"))
+	b.WriteString(styleDim.Render("c check   e edit   h hint   enter next   esc map   q quit"))
 	b.WriteString(m.noticeLine())
 	return b.String()
 }

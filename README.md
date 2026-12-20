@@ -69,14 +69,18 @@ LEVEL 03/05 · Exactly Once    ⏱ par 25m   in progress
   STARTER RULE
     Send must not block on the receiver. A goroutine per message is enough.
 
-  edit: levels/03-exactly-once/exercise.go
+  edit: levels/03-exactly-once/exercise.go   [e] open in your editor
 
   [h] reveal hint   (costs 25 XP)
 
   press c to run the acceptance test
 
-c check   h hint   enter next   esc map   q quit
+c check   e edit   h hint   enter next   esc map   q quit
 ```
+
+`e` hands your terminal to your own editor: the game suspends, nvim (or whatever
+`$VISUAL`/`$EDITOR` says, `vim` if neither) opens on the file, and the level screen
+is waiting when you quit. No second window, no restart.
 
 `h` reveals the hint (costs 25 XP and is recorded). `c` starts the check: a
 spinner runs, and `go test -race` output streams into the box line by line.
@@ -97,6 +101,7 @@ and recent history.
 | `enter` | map | open the selected level |
 | `enter` | level | next level, after a pass |
 | `c` | level | run the acceptance test (live output) |
+| `e` | level | open `exercise.go` in `$VISUAL` / `$EDITOR` (vim fallback), the game resumes when it exits |
 | `h` | level | show/hide the hint |
 | `s` | map | stats |
 | `esc` / `b` | level, stats | back |
