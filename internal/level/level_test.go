@@ -3,6 +3,7 @@ package level
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -139,5 +140,50 @@ func TestNope(t *testing.T) { t.Fatal("nope") }
 	}
 	if !strings.Contains(res.Output, "nope") {
 		t.Fatalf("output missing failure text:\n%s", res.Output)
+	}
+}
+
+func TestRaceUnavailable(t *testing.T) {
+	for output, want := range map[string]bool{
+		"go: -race requires cgo; enable cgo by setting CGO_ENABLED=1\n":                true,
+		"# runtime/cgo\ncgo: C compiler \"gcc\" not found: exec: \"gcc\": not found\n": true,
+		"--- FAIL: TestX\ngo: -race requires cgo\n":                                    false,
+		"ok  \tx\t0.1s\n": false,
+	} {
+		if got := raceUnavailable(output); got != want {
+			t.Errorf("raceUnavailable(%q) = %v, want %v", output, got, want)
+		}
+	}
+}
+
+// With cgo off, a check still runs and says that races were not checked.
+func TestCheckWithoutCompilerStillRuns(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("-race does not need cgo on macOS")
+	}
+	t.Setenv("CGO_ENABLED", "0")
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"go.mod":    "module tmp\n\ngo 1.27\n",
+		"x_test.go": "package tmp\n\nimport \"testing\"\n\nfunc TestOK(t *testing.T) {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var streamed []string
+	passed := false
+	for ev := range RunStream(dir) {
+		if ev.Done {
+			passed = ev.Passed
+		} else {
+			streamed = append(streamed, ev.Line)
+		}
+	}
+	if !passed {
+		t.Fatalf("check did not pass:\n%s", strings.Join(streamed, "\n"))
+	}
+	if !strings.Contains(strings.Join(streamed, "\n"), "RACE CHECKING IS OFF") {
+		t.Fatalf("no warning that race checking was off:\n%s", strings.Join(streamed, "\n"))
 	}
 }

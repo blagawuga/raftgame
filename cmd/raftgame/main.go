@@ -3,6 +3,7 @@
 // Usage:
 //
 //	raftgame                 launch the interactive TUI (needs a terminal)
+//	raftgame init [dir]      write the exercises here (default ./levels)
 //	raftgame list            list the five levels and progress
 //	raftgame check <n>       run level n's acceptance test, save a pass
 //	raftgame review <n>      BYOK mentor prose about your code (optional)
@@ -21,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blagawuga/raftgame/internal/curriculum"
 	"github.com/blagawuga/raftgame/internal/level"
 	"github.com/blagawuga/raftgame/internal/review"
 	"github.com/blagawuga/raftgame/internal/state"
@@ -70,6 +72,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	switch args[0] {
+	case "init":
+		return cmdInit(args[1:], stdout, stderr)
 	case "list":
 		return cmdList(stdout, stderr)
 	case "check":
@@ -110,6 +114,38 @@ func runTUI(stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "raftgame: %v\n", err)
 		return 2
 	}
+	return 0
+}
+
+// cmdInit writes the exercises into a folder the player owns.
+func cmdInit(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 1 || (len(args) == 1 && strings.HasPrefix(args[0], "-")) {
+		fmt.Fprintln(stderr, "usage: raftgame init [dir]")
+		return 2
+	}
+	dir := os.Getenv("RAFTGAME_HOME")
+	if len(args) == 1 {
+		dir = args[0]
+	}
+	if dir == "" {
+		dir = "levels"
+	}
+
+	res, err := curriculum.Init(dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "raftgame: init: %v\n", err)
+		return 2
+	}
+	fmt.Fprintf(stdout, "exercises are in %s (%d files written, %d of yours kept)\n", dir, len(res.Written), len(res.Kept))
+	if dir == "levels" || dir == os.Getenv("RAFTGAME_HOME") {
+		fmt.Fprintln(stdout, "start the game:  raftgame")
+		return 0
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		abs = dir
+	}
+	fmt.Fprintf(stdout, "start the game:  set RAFTGAME_HOME=%s, then run raftgame\n", abs)
 	return 0
 }
 
@@ -165,9 +201,6 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	if !res.Passed {
 		fmt.Fprintf(stderr, "\nFAIL level %d: %s (%s)\n", lv.Num, lv.Title, res.Duration.Round(time.Millisecond))
-		if mentionsCGO(res.Output) {
-			fmt.Fprintln(stderr, "hint: -race needs cgo; install a C compiler (gcc/clang) and retry")
-		}
 		fmt.Fprintf(stderr, "hint: `raftgame review %d` can explain the failure (BYOK, optional)\n", lv.Num)
 		return 1
 	}
@@ -272,14 +305,6 @@ func parseLevelArg(args []string) (int, bool) {
 	return n, true
 }
 
-func mentionsCGO(out string) bool {
-	low := strings.ToLower(out)
-	return strings.Contains(low, "gcc") ||
-		strings.Contains(low, "clang") ||
-		strings.Contains(low, "c compiler") ||
-		strings.Contains(low, "cgo")
-}
-
 func daysText(n int) string {
 	if n == 1 {
 		return "1 day"
@@ -301,12 +326,14 @@ func usage(w io.Writer) {
 
 USAGE
   raftgame                 launch the interactive game (needs a terminal)
+  raftgame init [dir]      write the exercises here (default ./levels)
   raftgame list            list the five levels and your progress
   raftgame check <n>       run one level's acceptance test and save a pass
   raftgame review <n>      optional BYOK mentor prose about your code
   raftgame --version       print the version
 
 PLAYING
+  Run raftgame init once, in the folder you want to work in.
   Each level is a Go package in levels/. You edit exercise.go only.
   The acceptance test (exercise_test.go) is not yours to edit.
   Progress, XP, streaks, and badges live in .raftgame-state.json.

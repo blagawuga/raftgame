@@ -2,7 +2,7 @@
 #
 #   git tag v0.1.0 && git push --tags
 #
-# Publishes: GitHub Releases (tar.gz/zip with the levels tree), Homebrew tap,
+# Publishes: GitHub Releases (tar.gz/zip), Homebrew tap,
 # Scoop bucket, and .deb/.rpm/.apk.
 #
 # No container image on purpose: playing a level runs `go test` against code you
@@ -51,7 +51,6 @@ archives:
     files:
       - README.md
       - LICENSE
-      - levels/**
 
 checksum:
   name_template: checksums.txt
@@ -128,6 +127,5 @@ release:
     go install github.com/blagawuga/raftgame/cmd/raftgame@latest
     brew install blagawuga/tap/raftgame
     ```
-    The release archives include the `levels/` tree. Run `raftgame` from the
-    extracted directory (or clone the repo): the game runs `go test` against
-    those files.
+    Then, in the folder you want to work in, run `raftgame init` followed by
+    `raftgame`. You need Go installed: the game runs `go test` on your code.

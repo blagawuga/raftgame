@@ -12,14 +12,24 @@ par times so a session has an end, progress always on screen, and immediate
 feedback for every key.
 
 ```
-git clone https://github.com/blagawuga/raftgame
-cd raftgame
-make build
-./bin/raftgame
+go install github.com/blagawuga/raftgame/cmd/raftgame@latest
+raftgame init     # writes the exercises to ./levels
+raftgame
 ```
 
+Or `brew install blagawuga/tap/raftgame`, or a
+[release download](https://github.com/blagawuga/raftgame/releases). You need Go
+installed however you get it, because the game runs `go test` on your code.
+
+`raftgame init` never overwrites your `exercise.go`. Run it again after an
+upgrade to get new levels and updated acceptance tests.
+
+The race detector needs a C compiler (gcc or clang), except on macOS. Without
+one, checks still run and tell you that data races were not checked.
+
 Bare `raftgame` on a terminal launches the game. `raftgame list`,
-`raftgame check <n>`, and `raftgame review <n>` work without the TUI.
+`raftgame init`, `raftgame check <n>`, and `raftgame review <n>` work without the
+TUI.
 
 ---
 
@@ -38,11 +48,11 @@ RAFTGAME  distributed systems in Go
 
   ██████████████░░░░░░░░░░░░░░░░░░░░   40%  (2/5 levels)
 
-  ✓  01   Wake Up              5m   done
-  ✓  02   The Network         20m   done
-▌ ▶  03   Exactly Once        25m   next
-  ·  04   Faults             25m   todo
-  ·  05   Partition          25m   todo
+  ✓  01   Wake Up             15m   done
+  ✓  02   The Network         60m   done
+▌ ▶  03   Exactly Once        45m   next
+  ·  04   Faults             90m   todo
+  ·  05   Partition          60m   todo
 
 ↑/k ↓/j move   enter open   s stats   q quit
 ```
@@ -54,7 +64,7 @@ level shows its par time.
 ### LEVEL
 
 ```
-LEVEL 03/05 · Exactly Once    ⏱ par 25m   in progress
+LEVEL 03/05 · Exactly Once    ⏱ par 45m   in progress
   ⚡ 200 XP   🔥 2 days   ◆ 2/5 levels
 
   GOAL
@@ -117,11 +127,11 @@ instead of doing nothing.
 
 | # | Level | Par | You build | Package |
 | --- | --- | --- | --- | --- |
-| 1 | Wake Up | 5m | one function, one passing test | `wakeup` |
-| 2 | The Network | 20m | a node registry with a mutex and real errors | `network` |
-| 3 | Exactly Once | 25m | asynchronous, exactly-once delivery | `exactlyonce` |
-| 4 | Faults | 25m | seeded drop/duplicate/reorder injection | `faults` |
-| 5 | Partition | 25m | partition and heal, and validation | `partition` |
+| 1 | Wake Up | 15m | one function, one passing test | `wakeup` |
+| 2 | The Network | 60m | a node registry with a mutex and real errors | `network` |
+| 3 | Exactly Once | 45m | asynchronous, exactly-once delivery | `exactlyonce` |
+| 4 | Faults | 90m | seeded drop/duplicate/reorder injection | `faults` |
+| 5 | Partition | 60m | partition and heal, and validation | `partition` |
 
 Each level directory contains:
 
@@ -131,7 +141,7 @@ levels/03-exactly-once/
   exercise_test.go   ← acceptance test; do not edit
 ```
 
-The game runs the acceptance test with `go test -race`. Editing the test to make
+The game runs the acceptance test with `go test -race` where the machine can. Editing the test to make
 it pass is cheating yourself: the point is the code, and CI proves every level
 is solvable with the reference solution.
 
@@ -214,7 +224,7 @@ outside `internal/review` or `os/exec` outside `internal/level`.
 
 ## Reference solutions are included
 
-`levels/solutions/<same-slug>/exercise.go` contains a correct solution for every
+`internal/curriculum/testdata/levels/solutions/<same-slug>/exercise.go` contains a correct solution for every
 level. They are committed so CI can prove each shipped level is solvable: a
 level nobody can solve would be a lie.
 
@@ -232,22 +242,16 @@ make vet
 make fmt
 make install        # go install ./cmd/raftgame
 make levels-build   # compile the exercise stubs
-make levels-verify  # copy each solution into a temp tree and run its test
+make levels-verify  # every level fails as a stub and passes when solved
 ```
 
-`-race` needs cgo. If `gcc`/`clang` is missing, `raftgame check` explains that
-instead of failing cryptically.
+### Where the exercises live
 
-### Why `levels/` has its own `go.mod`
-
-The exercises are packages, not modules: each level directory is just two Go
-files. The whole `levels/` tree is one dependency-free module so that
-
-- a player can `cd levels/02-network && go test -race .` with no setup, and
-- the game's own `go test ./...` never trips over intentionally failing stubs.
-
-Run the game from a checkout (or an extracted release archive) so `levels/` is
-next to the binary, or point `RAFTGAME_HOME` at it.
+The sources are in `internal/curriculum/testdata/levels/` and are embedded in the
+program. The go tool skips `testdata`, so the game's own `go test ./...` never
+trips over the intentionally failing stubs. `raftgame init` writes them out as
+their own dependency-free module, so a player can also run
+`cd levels/02-network && go test -race .` directly.
 
 ### Layout
 
@@ -258,8 +262,7 @@ internal/tea/          bubbletea/lipgloss TUI and its smoke tests
 internal/state/        JSON progress: XP, streak, badges, history
 internal/review/       the only network code (BYOK, opt-in)
 internal/policy/       source-level privacy guard rails
-levels/NN-slug/        exercise.go (yours) + exercise_test.go (the gate)
-levels/solutions/      reference solutions, used by CI
+internal/curriculum/   the exercises and solutions, and `init`
 ```
 
 ### CI
@@ -267,21 +270,18 @@ levels/solutions/      reference solutions, used by CI
 - `build, vet, race tests`: `go build ./...`, `go vet ./...`,
   `go test ./... -race` (including the TUI smoke tests), and a compile check of
   the exercise stubs.
-- `every shipped level is solvable`: copies the repo to a temp tree, drops each
-  reference solution over its stub, and runs `go test -race` for that level. The
-  working tree is never mutated.
+- `every shipped level is solvable`: writes the exercises out as `init` does,
+  drops each reference solution over its stub, and runs the test.
+- `Windows without a C compiler`: runs the tests with cgo off.
 
 ---
 
 ## Distribution
 
 `.goreleaser.yaml` builds linux/darwin/windows for amd64/arm64 and publishes
-GitHub release archives (which include `levels/`), a Homebrew cask, a Scoop
+GitHub release archives, a Homebrew cask, a Scoop
 manifest, and `.deb`/`.rpm`/`.apk`. Token-gated
 uploads are skipped when the corresponding secret is absent.
-
-The `go install` path gives you the binary only; clone the repo (or grab a
-release archive) to play.
 
 There is deliberately no container image. Playing a level means running `go test`
 against code you are editing, and a distroless image has no Go toolchain, so it

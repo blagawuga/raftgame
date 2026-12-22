@@ -22,18 +22,14 @@ clean:
 install:
 	go install $(PKG)
 
-# The exercises live in their own dependency-free module so the game's
-# `go test ./...` never trips over intentionally failing stubs.
+# The exercises are embedded from internal/curriculum/testdata, which the go tool
+# skips, so `go test ./...` never trips over intentionally failing stubs.
+# This writes them out under bin/ (cleared by `make clean`) and compiles them.
 levels-build:
-	cd levels && go build ./... && go vet ./...
+	go run $(PKG) init bin/stubs
+	cp -R internal/curriculum/testdata/levels/. bin/stubs/
+	cd bin/stubs && go build ./... && go vet ./...
 
-# Prove every shipped level is solvable, without touching the working tree.
+# Prove every shipped level fails as a stub and passes with its solution.
 levels-verify:
-	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
-	cp -a levels "$$tmp/levels"; \
-	for sol in levels/solutions/*/; do \
-	  slug=$$(basename "$$sol"); \
-	  cp "levels/solutions/$$slug/exercise.go" "$$tmp/levels/$$slug/exercise.go"; \
-	  ( cd "$$tmp/levels/$$slug" && go test -race -count=1 -timeout 180s . ); \
-	  echo "ok $$slug"; \
-	done
+	go test -count=1 -v -run TestEveryLevelIsSolvable ./internal/curriculum
