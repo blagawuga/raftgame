@@ -421,7 +421,7 @@ func (m *Model) startCheck() {
 	m.celebration = 0
 	m.spinner = 0
 	m.output = nil
-	m.flash("running go test -race …")
+	m.flash("running the acceptance test …")
 	m.checkCh = m.runCheck(filepath.Join(m.levelsRoot, l.Slug))
 }
 
@@ -629,7 +629,7 @@ func (m *Model) viewLevel() string {
 	switch {
 	case m.running:
 		b.WriteString(styleYellow.Render(
-			spinnerFrames[m.spinner%len(spinnerFrames)]+" running go test -race …") + "\n")
+			spinnerFrames[m.spinner%len(spinnerFrames)]+" running the acceptance test …") + "\n")
 		b.WriteString(m.outputBox(m.outputHeight()))
 	case m.pass:
 		b.WriteString(m.passBox())

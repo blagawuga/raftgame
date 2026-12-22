@@ -16,8 +16,8 @@ type Node interface {
 // Faults describes how the network misbehaves.
 type Faults struct {
 	DropPercent int  // 0..100, chance of losing a message
-	Duplicate   bool // sometimes deliver a message twice
-	Reorder     bool // sometimes delay delivery so order slips
+	Duplicate   bool // sometimes (not always) deliver a message twice
+	Reorder     bool // delay some messages a few milliseconds so order slips
 	Seed        int64
 }
 

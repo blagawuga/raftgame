@@ -28,10 +28,7 @@ jobs:
         run: go test ./... -race -count=1
 
       - name: exercise stubs must compile
-        run: |
-          cd levels
-          go build ./...
-          go vet ./...
+        run: make levels-build
 
   verify-levels:
     name: every shipped level is solvable
@@ -43,19 +40,20 @@ jobs:
         with:
           go-version: "1.27"
 
-      # Copy the repo to a temp tree, drop each reference solution over its
-      # stub, and run the acceptance test. The working tree is never mutated.
       - name: run each reference solution against its acceptance test
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          cp -a . "$tmp/repo"
-          cd "$tmp/repo"
+        run: make levels-verify
 
-          for sol in levels/solutions/*/; do
-            slug="$(basename "$sol")"
-            test -f "levels/$slug/exercise_test.go"
-            cp "levels/solutions/$slug/exercise.go" "levels/$slug/exercise.go"
-            ( cd "levels/$slug" && go test -race -count=1 -timeout 180s . )
-            echo "solvable: $slug"
-          done
+  windows-no-compiler:
+    name: Windows without a C compiler
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: tests, including every level, without cgo
+        run: go test ./... -count=1

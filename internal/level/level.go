@@ -28,7 +28,7 @@ var all = []Level{
 		Num: 1, Slug: "01-wake-up", Title: "Wake Up", Package: "wakeup", Par: 15,
 		Goal:     "Make Awake() return exactly \"I am awake\".",
 		Learn:    "A Go package, a function, and the test loop.",
-		DoneWhen: "go test -race . passes in levels/01-wake-up.",
+		DoneWhen: "The acceptance test passes in levels/01-wake-up.",
 		Rule:     "Edit only exercise.go. The test is not yours to touch.",
 		Hint:     "Return the string \"I am awake\". One line.",
 	},
@@ -50,9 +50,9 @@ var all = []Level{
 	},
 	{
 		Num: 4, Slug: "04-faults", Title: "Faults", Package: "faults", Par: 90,
-		Goal:     "Inject drops without giving up reproducibility.",
+		Goal:     "Inject drops, duplicates and reordering without giving up reproducibility.",
 		Learn:    "Fault injection and why determinism needs a private random source.",
-		DoneWhen: "50% drops some but not all, the same seed repeats exactly, 0% loses nothing.",
+		DoneWhen: "Drops, duplicates and reordering happen only when asked, and one seed repeats exactly.",
 		Rule:     "Use rand.New(rand.NewSource(Seed)). Never the global rand.",
 		Hint:     "Decide drop/duplicate/reorder under one mutex inside Send, before the goroutine starts.",
 	},
@@ -87,14 +87,13 @@ func (l Level) Dir(levelsRoot string) string {
 }
 
 // ResolveRoot finds the levels/ directory. It checks RAFTGAME_HOME first, then
-// the current directory and its parents. Running from a checkout or an
-// extracted release archive both work.
+// the current directory and its parents, which is where `raftgame init` puts it.
 func ResolveRoot() (string, error) {
 	if home := os.Getenv("RAFTGAME_HOME"); home != "" {
 		if ok := isRoot(home); ok {
 			return home, nil
 		}
-		return "", fmt.Errorf("RAFTGAME_HOME=%q is not a raftgame levels directory", home)
+		return "", fmt.Errorf("RAFTGAME_HOME=%q is missing exercises; run `raftgame init` to add them", home)
 	}
 
 	cwd, err := os.Getwd()
@@ -117,7 +116,7 @@ func ResolveRoot() (string, error) {
 		}
 	}
 
-	return "", fmt.Errorf("could not find levels/; run raftgame from a checkout of the repo or set RAFTGAME_HOME")
+	return "", fmt.Errorf("could not find levels/; run `raftgame init` in this folder first, or set RAFTGAME_HOME")
 }
 
 func isRoot(dir string) bool {

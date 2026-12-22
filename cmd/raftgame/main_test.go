@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,11 +91,33 @@ func TestParseLevelArg(t *testing.T) {
 	}
 }
 
-func TestMentionsCGO(t *testing.T) {
-	if !mentionsCGO("gcc: command not found") {
-		t.Fatal("did not detect gcc hint")
+func TestInitWritesExercises(t *testing.T) {
+	t.Setenv("RAFTGAME_HOME", "")
+	dir := filepath.Join(t.TempDir(), "work")
+	var out, errs bytes.Buffer
+	if code := run([]string{"init", dir}, &out, &errs); code != 0 {
+		t.Fatalf("init exited %d: %s", code, errs.String())
 	}
-	if mentionsCGO("ok  github.com/x") {
-		t.Fatal("false positive on clean output")
+	if _, err := os.Stat(filepath.Join(dir, "05-partition", "exercise.go")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "RAFTGAME_HOME=") {
+		t.Fatalf("a custom folder needs RAFTGAME_HOME; output:\n%s", out.String())
+	}
+}
+
+func TestInitInsideALevelReusesTheFolder(t *testing.T) {
+	t.Setenv("RAFTGAME_HOME", "")
+	root := filepath.Join(t.TempDir(), "levels")
+	var out, errs bytes.Buffer
+	if code := run([]string{"init", root}, &out, &errs); code != 0 {
+		t.Fatalf("init exited %d: %s", code, errs.String())
+	}
+	t.Chdir(filepath.Join(root, "02-network"))
+	if code := run([]string{"init"}, &out, &errs); code != 0 {
+		t.Fatalf("second init exited %d: %s", code, errs.String())
+	}
+	if _, err := os.Stat("levels"); !os.IsNotExist(err) {
+		t.Fatalf("init made a second copy inside a level: %v", err)
 	}
 }
