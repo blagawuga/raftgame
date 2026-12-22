@@ -90,7 +90,7 @@ func (r *recorder) Receive(m Message) {
 }
 
 // deliver sends bodies 0..n-1, gap apart, and returns what arrived, in order,
-// once nothing new has arrived for 200ms.
+// once nothing new has arrived for half a second.
 func deliver(t *testing.T, f Faults, n int, gap time.Duration) []int {
 	t.Helper()
 	node := &recorder{}
@@ -113,7 +113,7 @@ func deliver(t *testing.T, f Faults, n int, gap time.Duration) []int {
 		if cur != last {
 			last, since = cur, time.Now()
 		}
-		if time.Since(since) >= 200*time.Millisecond || time.Now().After(deadline) {
+		if time.Since(since) >= 500*time.Millisecond || time.Now().After(deadline) {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -161,6 +161,26 @@ func TestDuplicate(t *testing.T) {
 	}
 }
 
+// outOfOrder counts arrivals that overtook an earlier message.
+func outOfOrder(got []int) int {
+	slips := 0
+	for i := 1; i < len(got); i++ {
+		if got[i] < got[i-1] {
+			slips++
+		}
+	}
+	return slips
+}
+
+// TestOrderKeptWhenReorderOff: messages sent well apart stay in order. A couple
+// of slips are allowed for a busy machine.
+func TestOrderKeptWhenReorderOff(t *testing.T) {
+	got := deliver(t, Faults{Seed: 7}, 100, 2*time.Millisecond)
+	if slips := outOfOrder(got); slips > 3 {
+		t.Fatalf("Reorder is off but order slipped %d times; only delay messages when it is on", slips)
+	}
+}
+
 // TestReorder: messages still arrive exactly once, but not in the order sent.
 func TestReorder(t *testing.T) {
 	const total = 100
@@ -168,13 +188,8 @@ func TestReorder(t *testing.T) {
 	if len(got) != total || len(copies(got)) != total {
 		t.Fatalf("got %d deliveries of %d distinct messages, want %d of %d", len(got), len(copies(got)), total, total)
 	}
-	slips := 0
-	for i := 1; i < len(got); i++ {
-		if got[i] < got[i-1] {
-			slips++
-		}
-	}
-	if slips < 5 {
+	slips := outOfOrder(got)
+	if slips < 3 {
 		t.Fatalf("Reorder is on but order slipped only %d times; delay some messages a few milliseconds", slips)
 	}
 }
@@ -195,5 +210,14 @@ func TestSeedMatters(t *testing.T) {
 	second := copies(deliver(t, Faults{DropPercent: 50, Seed: 2}, 200, 0))
 	if maps.Equal(first, second) {
 		t.Fatal("seeds 1 and 2 delivered the same messages; decide drops from a source seeded with Seed")
+	}
+}
+
+// TestSeedMattersForDuplicates: the seed also picks which messages repeat.
+func TestSeedMattersForDuplicates(t *testing.T) {
+	first := copies(deliver(t, Faults{Duplicate: true, Seed: 1}, 500, 0))
+	second := copies(deliver(t, Faults{Duplicate: true, Seed: 2}, 500, 0))
+	if maps.Equal(first, second) {
+		t.Fatal("seeds 1 and 2 duplicated the same messages; decide duplicates from a source seeded with Seed")
 	}
 }

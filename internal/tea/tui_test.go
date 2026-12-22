@@ -153,7 +153,7 @@ func TestCheckPassCelebratesAndAdvancesOnEnter(t *testing.T) {
 	if !m.running {
 		t.Fatal("pressing c did not start a check")
 	}
-	if !strings.Contains(m.View(), "running go test") {
+	if !strings.Contains(m.View(), "running the acceptance test") {
 		t.Fatal("running state is not visible")
 	}
 

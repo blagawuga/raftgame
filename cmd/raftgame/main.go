@@ -127,8 +127,14 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 {
 		dir = args[0]
 	}
+	// With no folder named, update the one the game would already use, so init
+	// run from inside a level does not start a second, blank copy.
+	found := false
 	if dir == "" {
 		dir = "levels"
+		if root, err := level.ResolveRoot(); err == nil {
+			dir, found = root, true
+		}
 	}
 
 	res, err := curriculum.Init(dir)
@@ -137,7 +143,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	fmt.Fprintf(stdout, "exercises are in %s (%d files written, %d of yours kept)\n", dir, len(res.Written), len(res.Kept))
-	if dir == "levels" || dir == os.Getenv("RAFTGAME_HOME") {
+	if found || dir == "levels" || dir == os.Getenv("RAFTGAME_HOME") {
 		fmt.Fprintln(stdout, "start the game:  raftgame")
 		return 0
 	}

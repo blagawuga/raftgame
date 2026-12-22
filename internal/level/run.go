@@ -42,18 +42,22 @@ func command(dir string, race bool) *exec.Cmd {
 const raceOffNotice = "\nRACE CHECKING IS OFF: this machine cannot run go test -race.\n" +
 	"Data races are not checked. Install gcc or clang to turn it on.\n"
 
-// raceUnavailable reports whether go refused to build with -race at all. Such
-// messages come before any test output, so only the first line that is not a
-// "# package" header counts.
+// raceUnavailable reports whether go could not build with -race at all: no cgo,
+// an unsupported platform, or a C compiler that does not work (the exercises use
+// no cgo of their own). Such messages come before any test output, so only the
+// first line counts, after any toolchain download notices.
 func raceUnavailable(output string) bool {
 	for _, line := range strings.Split(output, "\n") {
-		if strings.HasPrefix(line, "#") {
+		if strings.HasPrefix(line, "go: downloading ") {
 			continue
 		}
-		return strings.HasPrefix(line, "go: -race requires cgo") ||
-			strings.HasPrefix(line, "go: -race is only supported") ||
-			strings.HasPrefix(line, "-race is only supported") ||
-			(strings.HasPrefix(line, "cgo: C compiler ") && strings.Contains(line, "not found"))
+		if strings.HasPrefix(line, "# runtime/cgo") || strings.HasPrefix(line, "cgo: C compiler ") {
+			return true
+		}
+		line = strings.TrimPrefix(line, "go: ")
+		return strings.HasPrefix(line, "-race requires cgo") ||
+			strings.HasPrefix(line, "-race is not supported on") ||
+			strings.HasPrefix(line, "-race is only supported")
 	}
 	return false
 }

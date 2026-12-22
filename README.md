@@ -251,7 +251,8 @@ The sources are in `internal/curriculum/testdata/levels/` and are embedded in th
 program. The go tool skips `testdata`, so the game's own `go test ./...` never
 trips over the intentionally failing stubs. `raftgame init` writes them out as
 their own dependency-free module, so a player can also run
-`cd levels/02-network && go test -race .` directly.
+`cd levels/02-network && go test -race .` directly (drop `-race` if there is no C
+compiler).
 
 ### Layout
 

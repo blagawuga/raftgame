@@ -148,6 +148,10 @@ func TestRaceUnavailable(t *testing.T) {
 		"go: -race requires cgo; enable cgo by setting CGO_ENABLED=1\n":                true,
 		"# runtime/cgo\ncgo: C compiler \"gcc\" not found: exec: \"gcc\": not found\n": true,
 		"--- FAIL: TestX\ngo: -race requires cgo\n":                                    false,
+		"-race is not supported on windows/arm64\n":                                    true,
+		"# runtime/cgo\ncc1: sorry, unimplemented: 64-bit mode not compiled in\n":      true,
+		"go: downloading go1.27.0 (linux/amd64)\ngo: -race requires cgo\n":             true,
+		"# tmp\n./exercise.go:3:1: syntax error\n":                                     false,
 		"ok  \tx\t0.1s\n": false,
 	} {
 		if got := raceUnavailable(output); got != want {

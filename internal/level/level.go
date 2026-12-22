@@ -28,7 +28,7 @@ var all = []Level{
 		Num: 1, Slug: "01-wake-up", Title: "Wake Up", Package: "wakeup", Par: 15,
 		Goal:     "Make Awake() return exactly \"I am awake\".",
 		Learn:    "A Go package, a function, and the test loop.",
-		DoneWhen: "go test -race . passes in levels/01-wake-up.",
+		DoneWhen: "The acceptance test passes in levels/01-wake-up.",
 		Rule:     "Edit only exercise.go. The test is not yours to touch.",
 		Hint:     "Return the string \"I am awake\". One line.",
 	},
