@@ -166,8 +166,8 @@ func TestCheckPassCelebratesAndAdvancesOnEnter(t *testing.T) {
 	if !m.state.IsDone(1) {
 		t.Fatal("a passing check did not persist completion")
 	}
-	if m.passXP != 100 {
-		t.Fatalf("pass awarded %d XP, want 100", m.passXP)
+	if m.lastResult.XP != 100 {
+		t.Fatalf("pass awarded %d XP, want 100", m.lastResult.XP)
 	}
 	if m.celebration == 0 {
 		t.Fatal("passing did not start a celebration")
