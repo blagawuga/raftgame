@@ -54,21 +54,16 @@ func TestSendIsAsynchronous(t *testing.T) {
 
 	select {
 	case <-done:
-		// Send returned. It still has to deliver: wait for Receive to start,
-		// but never hang the whole test suite if it never does.
-		select {
-		case <-entered:
-			close(release)
-		case <-time.After(2 * time.Second):
-			t.Fatal("Send returned but never delivered the message")
-		}
-	case <-entered:
-		// Receive ran on the Send goroutine: synchronous delivery.
-		close(release)
-		<-done
-		t.Fatal("Send blocked until Receive returned; delivery must be asynchronous")
 	case <-time.After(2 * time.Second):
+		close(release)
 		t.Fatal("Send did not return within 2s; delivery must be asynchronous")
+	}
+
+	select {
+	case <-entered:
+		close(release)
+	case <-time.After(2 * time.Second):
+		t.Fatal("Send returned but never delivered the message")
 	}
 }
 
