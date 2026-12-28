@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -165,12 +166,7 @@ func (s *State) HintsFor(n int) int {
 
 // HasBadge reports whether b was earned.
 func (s *State) HasBadge(b string) bool {
-	for _, have := range s.Badges {
-		if have == b {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.Badges, b)
 }
 
 // Complete records a finished level and awards XP, streak, and badges.
@@ -184,10 +180,7 @@ func (s *State) Complete(n int, title string, hints int, now time.Time) Completi
 	now = now.UTC()
 	s.MarkDone(n, now)
 
-	award := 100 - 25*hints
-	if award < 25 {
-		award = 25
-	}
+	award := max(100-25*hints, 25)
 	s.XP += award
 
 	today := now.Format("2006-01-02")
@@ -235,4 +228,12 @@ func (s *State) Complete(n int, title string, hints int, now time.Time) Completi
 	})
 
 	return Completion{Level: n, XP: award, Streak: s.Streak, StreakChanged: streakChanged, Badges: earned}
+}
+
+// DaysText says how long a streak is, e.g. "1 day" or "3 days".
+func DaysText(n int) string {
+	if n == 1 {
+		return "1 day"
+	}
+	return fmt.Sprintf("%d days", n)
 }

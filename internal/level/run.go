@@ -106,11 +106,6 @@ func runOnce(dir string, race bool, out io.Writer) (Result, error) {
 	return res, err
 }
 
-// CaptureTest runs the check without printing, for the review prompt.
-func CaptureTest(dir string) (Result, error) {
-	return RunTest(dir, nil)
-}
-
 // RunStream runs the check and streams every output line over a channel. The
 // final Event has Done=true and Passed set. The channel is closed afterwards.
 func RunStream(dir string) <-chan Event {

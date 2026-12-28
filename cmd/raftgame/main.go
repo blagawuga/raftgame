@@ -176,31 +176,20 @@ func cmdList(stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintf(stdout, "\n⚡ %d XP   🔥 %s streak   ◆ %d/5\n",
-		st.XP, daysText(st.Streak), st.DoneCount())
+		st.XP, state.DaysText(st.Streak), st.DoneCount())
 	fmt.Fprintf(stdout, "\nstart the game:  raftgame\n")
 	fmt.Fprintf(stdout, "check one:       raftgame check <n>\n")
 	return 0
 }
 
 func cmdCheck(args []string, stdout, stderr io.Writer) int {
-	num, ok := parseLevelArg(args)
+	lv, dir, ok := findLevel("check", args, stderr)
 	if !ok {
-		fmt.Fprintln(stderr, "usage: raftgame check <level 1-5>")
-		return 2
-	}
-	lv, found := level.Find(num)
-	if !found {
-		fmt.Fprintf(stderr, "raftgame: no level %d (there are 5)\n", num)
-		return 2
-	}
-	root, err := level.ResolveRoot()
-	if err != nil {
-		fmt.Fprintf(stderr, "raftgame: %v\n", err)
 		return 2
 	}
 
 	fmt.Fprintf(stdout, "checking level %d: %s (%d min par)\n\n", lv.Num, lv.Title, lv.Par)
-	res, err := level.RunTest(lv.Dir(root), stdout)
+	res, err := level.RunTest(dir, stdout)
 	if err != nil {
 		fmt.Fprintf(stderr, "\nraftgame: could not run go test: %v\n", err)
 		return 2
@@ -223,11 +212,11 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintf(stdout, "\nPASS level %d: %s\n", lv.Num, lv.Title)
 	if c.AlreadyDone {
-		fmt.Fprintf(stdout, "already complete · ⚡ %d XP · 🔥 %s\n", st.XP, daysText(st.Streak))
+		fmt.Fprintf(stdout, "already complete · ⚡ %d XP · 🔥 %s\n", st.XP, state.DaysText(st.Streak))
 	} else {
-		streakNote := "🔥 " + daysText(st.Streak)
+		streakNote := "🔥 " + state.DaysText(st.Streak)
 		if c.StreakChanged {
-			streakNote = "🔥 streak up: " + daysText(st.Streak)
+			streakNote = "🔥 streak up: " + state.DaysText(st.Streak)
 		}
 		fmt.Fprintf(stdout, "+%d XP · ⚡ %d XP total · %s\n", c.XP, st.XP, streakNote)
 	}
@@ -239,23 +228,11 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdReview(args []string, stdout, stderr io.Writer) int {
-	num, ok := parseLevelArg(args)
+	lv, dir, ok := findLevel("review", args, stderr)
 	if !ok {
-		fmt.Fprintln(stderr, "usage: raftgame review <level 1-5>")
-		return 2
-	}
-	lv, found := level.Find(num)
-	if !found {
-		fmt.Fprintf(stderr, "raftgame: no level %d (there are 5)\n", num)
-		return 2
-	}
-	root, err := level.ResolveRoot()
-	if err != nil {
-		fmt.Fprintf(stderr, "raftgame: %v\n", err)
 		return 2
 	}
 
-	dir := lv.Dir(root)
 	exercise, err := os.ReadFile(filepath.Join(dir, "exercise.go"))
 	if err != nil {
 		fmt.Fprintf(stderr, "raftgame: %v\n", err)
@@ -263,7 +240,7 @@ func cmdReview(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// The failure text is context for the mentor, not a gate.
-	res, _ := level.CaptureTest(dir)
+	res, _ := level.RunTest(dir, nil)
 
 	cfg, err := review.LoadConfig(".")
 	if err != nil {
@@ -300,22 +277,33 @@ func cmdReview(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// findLevel reads the level number from args and finds the player's folder for
+// it. On failure it has already printed why.
+func findLevel(cmd string, args []string, stderr io.Writer) (lv level.Level, dir string, ok bool) {
+	num, ok := parseLevelArg(args)
+	if !ok {
+		fmt.Fprintf(stderr, "usage: raftgame %s <level 1-5>\n", cmd)
+		return lv, "", false
+	}
+	lv, found := level.Find(num)
+	if !found {
+		fmt.Fprintf(stderr, "raftgame: no level %d (there are 5)\n", num)
+		return lv, "", false
+	}
+	root, err := level.ResolveRoot()
+	if err != nil {
+		fmt.Fprintf(stderr, "raftgame: %v\n", err)
+		return lv, "", false
+	}
+	return lv, lv.Dir(root), true
+}
+
 func parseLevelArg(args []string) (int, bool) {
 	if len(args) < 1 {
 		return 0, false
 	}
 	n, err := strconv.Atoi(args[0])
-	if err != nil {
-		return 0, false
-	}
-	return n, true
-}
-
-func daysText(n int) string {
-	if n == 1 {
-		return "1 day"
-	}
-	return fmt.Sprintf("%d days", n)
+	return n, err == nil
 }
 
 // isTTY is a var so tests can force the non-interactive path.
